@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use crowzip, please cite this software and the accompanying paper."
+type: software
+title: "crowzip: tokenizer-aware compression for agent messages"
+authors:
+  - given-names: Gabriel
+    family-names: Van Langenhove
+    affiliation: Corvus
+    orcid: "https://orcid.org/0009-0001-1086-5062"
+repository-code: "https://github.com/gabe-maxxing/crowzip"
+license: MIT
+version: "1.0.0"
+preferred-citation:
+  type: report
+  title: "Zip once, unzip personally: a shared brain of heterogeneous LLM agents on zero hardware"
+  authors:
+    - given-names: Gabriel
+      family-names: Van Langenhove
+      affiliation: Corvus
+      orcid: "https://orcid.org/0009-0001-1086-5062"
+  institution:
+    name: Corvus
+  year: 2026
+  url: "https://github.com/gabe-maxxing/gabe-maxxing/blob/main/paper/publish/Van-Langenhove-2026-zip-once-unzip-personally.pdf"

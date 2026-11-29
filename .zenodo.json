@@ -1,0 +1,9 @@
+{
+  "title": "crowzip: tokenizer-aware compression for agent messages",
+  "description": "Reference Python compressor, benchmark scripts and recorded measurements for Crow code. A shared readable codebook selects spellings by worst-case symbol cost across target tokenizers.",
+  "creators": [{"name": "Van Langenhove, Gabriel", "affiliation": "Corvus", "orcid": "0009-0001-1086-5062"}],
+  "license": "MIT",
+  "upload_type": "software",
+  "keywords": ["multi-agent systems", "prompt compression", "tokenization", "agent communication"],
+  "related_identifiers": [{"identifier": "https://github.com/gabe-maxxing/gabe-maxxing/blob/main/paper/publish/Van-Langenhove-2026-zip-once-unzip-personally.pdf", "relation": "isSupplementTo", "scheme": "url"}]
+}

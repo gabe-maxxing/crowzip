@@ -1,125 +1,90 @@
 # crowzip
 
-**Tokenizer-aware compressor for agent-to-agent messages: human language → crow code.**
-MIT · part of the Corvus shared brain (task T14) · every number below is measured by a script in `bench/`.
+**Compress a handoff for a team of LLMs with different tokenizers.** Crow code uses a small, readable vocabulary selected for the most expensive target tokenizer. On 96 inter-agent messages, crowzip saved **9.8%** of worst-of-three tokens per message on average.
 
-```
-$ crowzip encode "Task 7 is done: Whitney now runs on Ubuntu, pull request merged, tests green. Next: Harrie repo. Risk: none."
-T7 done: Whitney runs on Ubuntu, PR merged, ✓. Next: Harrie repo. Risk: none.
+[![Tests](https://github.com/gabe-maxxing/crowzip/actions/workflows/test.yml/badge.svg)](https://github.com/gabe-maxxing/crowzip/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](pyproject.toml)
+[![DOI pending](https://img.shields.io/badge/DOI-pending-lightgrey.svg)](launch/CHECKLIST.md#zenodo)
 
-$ crowzip decode "T7 done: Whitney runs on Ubuntu, PR merged, ✓. Next: Harrie repo. Risk: none."
-T7 done: Whitney runs on Ubuntu, pull request merged, tests pass. Next: Harrie repo. Risk: none.
-```
+[Read the paper](https://github.com/gabe-maxxing/gabe-maxxing/blob/main/paper/publish/Van-Langenhove-2026-zip-once-unzip-personally.pdf) · [Reproduce the results](#reproduce) · [Support the research](https://corvus.gent/support)
 
-## The idea
+![A sender runs a message through schema normalization, codebook substitution and filler removal. Receivers can expand the compact message deterministically or pass the message and legend to a model.](assets/architecture.png)
 
-Agents pay per token, and every model has a different tokenizer. A symbol that is one token for GPT-4o can be three for
-GPT-4 or Qwen. crowzip therefore picks, for every concept, the symbol whose cost is lowest **in the worst of the target tokenizers**:
+The encoder normalizes task fields, applies a shared codebook and drops selected filler words. For each concept, it chooses the spelling that minimizes the maximum isolated-symbol token cost across `o200k_base`, `cl100k_base` and Qwen2.5. English wins ties. This is a per-symbol objective. The benchmark tokenizes complete messages, where boundaries and neighboring text can affect cost.
 
-    cost(m) = Σ_i  min_{s ∈ S(c_i)}  max_{T ∈ tokenizers} |T(s)|
+## Quickstart
 
-- `S(c)` = candidate symbols for concept `c`: the plain English form itself, the crow-code symbol from
-  `council/council.txt` (鸦码: 魔 指 码 盖 好 急 …), ASCII abbreviations, other CJK characters and arrows.
-- Target tokenizers: `o200k_base` (GPT-4o family), `cl100k_base` (GPT-4 / 3.5), Qwen2.5 (open, via HF `tokenizers`).
-  DeepSeek-V3, Llama-3.2 and Gemma-2 are **held out** and only used to test whether the choice generalises.
-- Ties go to plain English (nothing to teach the receiver), then to the council symbol.
+Requires Python 3.9+. Token counting or rebuilding the codebook may download tokenizer files.
 
-Encoding = (a) **schema**: brain kind (CLAIM / DONE / BLOCKED / REVIEW / DUMP / STEER) and task id first, crow-code fields
-知 想 议 码 问 疑 文 kept; (b) **codebook** substitution with the min-max symbols; (c) **filler drop** (articles, copulas,
-"now", "just" …; negations and numbers are never dropped). Decoding is a deterministic expansion back to terse English;
-a receiving model can then unzip it further in its own style.
-
-## Install / use
-
-```
-pip install -e .            # tiktoken, tokenizers, huggingface_hub
-crowzip encode "<text>"     # or pipe on stdin
-crowzip decode "<crowzip>"
-crowzip codebook            # the legend a receiver needs once
-crowzip codebook --rebuild  # re-run the min-max search over the tokenizers
-crowzip count "<text>"      # tokens in all six tokenizers
-python -m pytest -q tests   # round-trip + optimality tests on all 96 real messages
+```sh
+git clone https://github.com/gabe-maxxing/crowzip.git
+cd crowzip
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+crowzip encode "Task 7 is done: Whitney now runs on Ubuntu, pull request merged, tests green. Next: Harrie repo. Risk: none."
+crowzip decode "T7 done: Whitney runs on Ubuntu, PR merged, ✓. Next: Harrie repo. Risk: none."
+crowzip codebook
+crowzip count "Task 7 is done."
 ```
 
-## Benchmark
+## Results from the paper
 
-Corpus: `data/messages.csv`, **96 real messages** from the Corvus brain: 11 ntfy brain posts, 14 STEER lines, 1 inbox
-line, 70 agent commit subjects (URLs replaced by `<url>`). Mean tokens per message:
+Table 7.1 excerpts. Cost is mean tokens per message across 96 observations. The last column averages the percentage change per message and has its own 95% bootstrap interval.
 
-| method | o200k | cl100k | qwen2.5 | deepseek-v3 | llama-3.2 | gemma-2 | worst-of-3 | vs English (worst-of-3, 95% CI) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| English (original) | 25.4 | 26.1 | 27.2 | 27.2 | 26.1 | 27.3 | 27.4 | 0 (baseline) |
-| JSON envelope | 41.0 | 41.7 | 43.1 | 42.8 | 41.6 | 43.1 | 43.2 | +113.5% [+102.5, +125.0] |
-| filler drop only | 24.4 | 25.1 | 26.2 | 26.2 | 25.1 | 26.3 | 26.3 | -5.2% [-6.7, -3.8] |
-| schema only | 25.3 | 26.0 | 27.1 | 27.0 | 25.9 | 27.1 | 27.2 | -0.4% [-0.8, -0.2] |
-| codebook only | 23.6 | 24.0 | 25.1 | 24.8 | 23.9 | 25.0 | 25.2 | -4.2% [-5.9, -2.7] |
-| crowzip, CJK symbols forced | 23.4 | 25.1 | 25.9 | 24.8 | 23.7 | 24.6 | 26.1 | -1.6% [-3.6, +0.3] |
-| crowzip | 22.5 | 22.8 | 23.9 | 23.6 | 22.7 | 23.8 | 24.0 | -9.8% [-11.7, -8.1] |
-| LLMLingua-2 (rate 0.5) | 13.1 | 13.6 | 14.5 | 14.2 | 13.6 | 13.6 | 14.6 | -49.8% [-51.1, -48.5] |
-| LLMLingua-2 (rate 0.33) | 8.7 | 9.0 | 9.7 | 9.6 | 9.0 | 9.0 | 9.8 | -65.9% [-67.5, -64.5] |
-| gzip+base64 | 89.6 | 93.6 | 95.4 | 92.6 | 93.4 | 87.7 | 95.4 | +381.9% [+352.6, +410.9] |
-| zlib+base85 | 83.9 | 86.1 | 87.8 | 86.0 | 85.9 | 85.9 | 87.9 | +331.2% [+306.5, +356.8] |
+| Method | o200k | cl100k | Qwen 2.5 | DeepSeek V3 | Llama 3.2 | Gemma 2 | Worst of three | Change vs English |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| English | 25.4 | 26.1 | 27.2 | 27.2 | 26.1 | 27.3 | 27.4 | — |
+| crowzip | 22.5 | 22.8 | 23.9 | 23.6 | 22.7 | 23.8 | 24.0 | −9.8% [−11.7, −8.0] |
+| CJK symbols forced | 23.4 | 25.1 | 25.9 | 24.8 | 23.7 | 24.6 | 26.1 | −1.6% [−3.7, +0.3] |
+| LLMLingua-2 (0.5) | 13.1 | 13.6 | 14.5 | 14.2 | 13.6 | 13.6 | 14.6 | −49.8% [−51.1, −48.5] |
+| gzip+base64 | 89.6 | 93.6 | 95.4 | 92.6 | 93.4 | 87.7 | 95.4 | +381.9% [+352.6, +411.6] |
 
-Round-trip fidelity (first 50 messages: all 26 brain posts + 24 commit subjects). Decoder Qwen2.5-1.5B-Instruct; two judges
-from other model families score meaning kept 1–5; all local on CPU, €0. The controls test the judges: Llama-3.2-3B fails the
-random-message control (gives it 3.0), Phi-3.5-mini passes it (1.22), so Phi is the judge to trust.
+Table 7.2 excerpts. Phi-3.5-mini ratings from the 50-message fidelity pilot.
 
-| judge | condition | n | mean score (1–5) [95% CI] | share ≥ 4 | unparseable |
-|---|---|---:|---:|---:|---:|
-| Llama-3.2-3B-Instruct | control: A vs A | 50 | 4.98 [4.94, 5.00] | 100% | 0 |
-| Llama-3.2-3B-Instruct | control: A vs random other message | 50 | 3.00 [2.72, 3.28] | 48% | 0 |
-| Llama-3.2-3B-Instruct | crowzip, deterministic decode (no LLM) | 50 | 4.32 [4.20, 4.46] | 100% | 0 |
-| Llama-3.2-3B-Instruct | crowzip → Qwen2.5-1.5B unzip | 50 | 4.06 [4.00, 4.14] | 100% | 0 |
-| Llama-3.2-3B-Instruct | LLMLingua-2 (0.5) → Qwen2.5-1.5B unzip | 50 | 3.84 [3.70, 3.96] | 88% | 0 |
-| Phi-3.5-mini-instruct | control: A vs A | 50 | 4.92 [4.76, 5.00] | 98% | 0 |
-| Phi-3.5-mini-instruct | control: A vs random other message | 49 | 1.22 [1.10, 1.37] | 0% | 1 |
-| Phi-3.5-mini-instruct | crowzip, deterministic decode (no LLM) | 50 | 4.50 [4.28, 4.70] | 84% | 0 |
-| Phi-3.5-mini-instruct | crowzip → Qwen2.5-1.5B unzip | 49 | 4.20 [3.98, 4.41] | 80% | 1 |
-| Phi-3.5-mini-instruct | LLMLingua-2 (0.5) → Qwen2.5-1.5B unzip | 50 | 3.64 [3.40, 3.88] | 54% | 0 |
+| Condition | Mean fidelity / 5 [95% CI] | Share scoring ≥4 |
+| --- | --- | ---: |
+| crowzip, deterministic decode | 4.50 [4.28, 4.70] | 84% |
+| crowzip → Qwen2.5-1.5B | 4.20 [3.98, 4.41] | 80% |
+| LLMLingua-2 (0.5) → Qwen2.5-1.5B | 3.64 [3.40, 3.88] | 54% |
 
-What this says, plainly:
-
-- **crowzip saves about 10% of tokens** on real brain messages (12% token-weighted, 21% on the long ntfy posts), the same in
-  the three held-out tokenizers, and keeps the text human-readable.
-- **Forcing CJK crow-code symbols does not help**: in the worst tokenizer most single CJK characters cost 2–3 tokens while the
-  English word costs 1. The min-max search keeps only five council symbols (律 运 演 真 钱: door and page names, none of which occur in this corpus) and the long
-  repo/URL aliases (`gabe-maxxing/gabe-maxxing` 8 tokens → `GM` 1) do most of the work.
-- **gzip/base64 and zlib/base85 cost 3.2–3.5× the tokens of plain English** even though the raw bytes shrink slightly: transport compression is not context compression.
-- **LLMLingua-2 compresses far more** (50–66%) but drops names, paths and task ids. Under the Phi judge, 54% of its unzips keep
-  the meaning (score ≥ 4) against 80% for crowzip unzips and 84% for crowzip's deterministic decode. Per message crowzip
-  wins 23, loses 6, ties 21. crowzip buys fidelity, not ratio.
-- T14 target "meaning kept ≥ 4/5": crowzip meets it on 80–84% of messages under the stricter judge (100% under the lenient
-  one), not on all of them. The weak spot is the 1.5B decoder leaving aliases like `GM` unexpanded.
-- The codebook legend costs ~190–210 tokens, so with these savings it pays for itself after **~55–63 messages** per receiver
-  (less with prompt caching, not measured yet).
-
-Full tables, ablations, per-source numbers and honest gaps: [`paper/results.md`](paper/results.md). Raw data: `paper/*.csv`.
+The paired Phi difference was **+0.55 [0.29, 0.84]** across 49 valid pairs. Held-out tokenizer savings were **12.6–13.2%**, using ratios of means. The **187–207 token** legend paid back after **55–63 messages** per receiver without prompt caching (Table 7.3).
 
 ## Reproduce
 
+```sh
+python -m pip install pytest
+python -m pytest -q tests
+python bench/bench.py
+python bench/fidelity_report.py
+python bench/report.py
 ```
-python bench/make_llmlingua.py       # needs: pip install llmlingua (pulls torch, CPU is fine)
-python bench/bench.py                # token tables -> paper/tokens.md + tokens.csv
-CROWZIP_MODELS=/path/to/gguf python bench/fidelity.py   # needs llama-cpp-python + the two GGUF files below
-python bench/fidelity_report.py && python bench/report.py
-```
-GGUF files: `Qwen/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_k_m.gguf`,
-`bartowski/Llama-3.2-3B-Instruct-GGUF/Llama-3.2-3B-Instruct-Q4_K_M.gguf`.
 
-## Prior art (credit where due)
+The repository includes the baseline LLMLingua-2 outputs and judge scores. For fresh runs, install with `python -m pip install -e '.[bench]'`, run `python bench/make_llmlingua.py`, and set `CROWZIP_MODELS` to the directory containing the three Q4_K_M GGUF files named in [the fidelity script](bench/fidelity.py). Run `bench/fidelity.py` once with `JUDGE=llama` and once with `JUDGE=phi`.
 
-crowzip is a small twist on a lot of earlier work:
+| Paper item | Input and generator |
+| --- | --- |
+| Table 4.1 · reference-message counts | Recorded in [bench results](paper/results.md). Recount each variant with `crowzip count` ([CLI](crowzip/cli.py)). |
+| Figure 5.1 · seat models | [Persona data](https://github.com/gabe-maxxing/gabe-maxxing/tree/main/paper/personas) → [figure script](https://github.com/gabe-maxxing/gabe-maxxing/blob/main/paper/thesis/figures.py). |
+| Table 7.1 and Figures 7.1–7.2 · token counts and ablations | [Messages](data/messages.csv) → [bench.py](bench/bench.py) → [tokens.csv](paper/tokens.csv) → figure script. |
+| Figure 7.3 · candidate costs | [codebook.json](crowzip/codebook.json) → figure script. Rebuild with `crowzip codebook --rebuild`. |
+| Table 7.2 and Figures 7.4–7.5 · fidelity and trade-off | [fidelity.py](bench/fidelity.py) → judge CSVs → [fidelity_report.py](bench/fidelity_report.py) and figure script. Figure 7.5 also uses token counts. |
+| Table 7.3 and Figure 7.6 · legend break-even | Token counts and legend costs → [report.py](bench/report.py) / figure script. |
+| Figure 7.7 · bytes and context tokens | `tokens.csv` → figure script. |
 
-- **LLMLingua** (Jiang et al., Microsoft, EMNLP 2023) and **LLMLingua-2** (Pan et al., 2024): learned prompt compression by
-  dropping low-information tokens. We benchmark against LLMLingua-2 directly. https://github.com/microsoft/LLMLingua
-- **GibberLink** (2025): two voice agents that switch to a data-over-sound protocol (ggwave) once they recognise each other —
-  compression of the *channel*, not of the context.
-- IETF Internet-Drafts on agent messaging: **AACP** ([draft-mackay-aacp](https://datatracker.ietf.org/doc/draft-mackay-aacp/))
-  and **token-efficient agent communication** ([draft-chang-agent-token-efficient](https://www.ietf.org/archive/id/draft-chang-agent-token-efficient-00.html)).
-- **PAIRL** ([github.com/dwehrmann/pairl](https://github.com/dwehrmann/pairl)): a compact language for agent-to-agent messages.
-- **"Caveman" prompts**: the folk technique of writing to models in telegraphic English; our filler-drop stage is exactly that.
-- **KQML** (DARPA Knowledge Sharing Effort, 1990s) and **FIPA-ACL**: typed performatives (inform, request, …) for agent
-  messages; our schema stage (CLAIM / DONE / BLOCKED …) is the same idea.
+The [paper source and build instructions](https://github.com/gabe-maxxing/gabe-maxxing/tree/main/paper/thesis) use pinned measured inputs. Independent bootstrap runs can differ slightly in the final decimal. The standalone code comes from [profile PR #13](https://github.com/gabe-maxxing/gabe-maxxing/pull/13) at `9ea288c`. [Prior work and full benchmark details](paper/results.md).
 
-Our only addition is choosing the codebook **per tokenizer, by min-max cost** over a set of models, and measuring honestly
-what that buys.
+The code retains the original [MIT license](LICENSE). The paper metadata lists CC BY 4.0 for the report. The included benchmark uses the prepared message CSV and recorded scores from the source PR.
+
+## Limitations
+
+The corpus comes from one operator and includes 70 commit subjects. The codebook was designed with the corpus in view. The pilot used small local models and one judge failed a control. Fidelity scores are model judgments. Dropping filler can lose nuance, so deterministic decode expands aliases into terse English. Receiver-specific adaptation and end-to-end task success are open research questions.
+
+## Cite
+
+Use [CITATION.cff](CITATION.cff) for software metadata. The corresponding report is Gabriel Van Langenhove (2026), *Zip once, unzip personally: a shared brain of heterogeneous LLM agents on zero hardware*. [Paper PDF](https://github.com/gabe-maxxing/gabe-maxxing/blob/main/paper/publish/Van-Langenhove-2026-zip-once-unzip-personally.pdf).
+
+## Looking for a research home
+
+I’m looking for a group that wants to test agent communication across models and measure which details survive compression. I’m also starting a research group around that question. **Who’s in?** DM me on [LinkedIn](https://www.linkedin.com/in/gabe-maxxing), find me on WeChat at `{WECHAT_ID}`, or email [hello@corvus.gent](mailto:hello@corvus.gent). [Support the work](https://corvus.gent/support).
