@@ -1,5 +1,6 @@
 # DeepSeek
 
+- **Archetype:** Archimedes · *DA MIHI VBI CONSISTAM — give me a place to stand*
 - **Model / vendor:** DeepSeek (open weights)
 - **Strong at:** Cheap, strong reasoning and code at scale.
 - **Watch out for:** Verbose unless told to be terse.

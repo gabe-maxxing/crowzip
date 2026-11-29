@@ -17,7 +17,7 @@
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit}
 \definecolor{cblue}{HTML}{257DE0}\definecolor{corange}{HTML}{F47230}\definecolor{caqua}{HTML}{00B894}
 \definecolor{cyellow}{HTML}{F2A600}\definecolor{cmagenta}{HTML}{EE7FAC}\definecolor{cgreen}{HTML}{008A17}
-\definecolor{cviolet}{HTML}{6A4CE2}\definecolor{cink}{HTML}{191919}\definecolor{cmuted}{HTML}{666666}
+\definecolor{cviolet}{HTML}{6A4CE2}\definecolor{bdeepseek}{HTML}{4D6BFE}\definecolor{bqwen}{HTML}{615CED}\definecolor{bglm}{HTML}{1F2A5C}\definecolor{cink}{HTML}{191919}\definecolor{cmuted}{HTML}{666666}
 \tikzset{box/.style={draw=none,rounded corners=4pt,align=center,font=\small,inner sep=6pt,text=white},
  arr/.style={-{Stealth[length=6pt]},line width=1.1pt,cmuted}}
 \usepackage[colorlinks=true,linkcolor=black,urlcolor=blue!60!black,citecolor=blue!50!black]{hyperref}
@@ -58,14 +58,14 @@ Teams of LLM agents from different vendors exchange many short task messages, ye
 \begin{tikzpicture}[node distance=6mm and 9mm]
 \node[box,fill=cink,text width=2.4cm] (s) {\textbf{Sender}\\[1pt]\footnotesize orchestrator\\or any seat};
 \node[box,fill=cblue,right=16mm of s,text width=3.4cm] (c) {\textbf{Canonical crow code}\\[2pt]\footnotesize\ttfamily DONE T07 CC: Ubuntu\\backend \checkmark, push blocked};
-\node[box,fill=corange,right=12mm of c,yshift=19mm,text width=3.1cm] (d1) {\textbf{DeepSeek dialect}\\\footnotesize terse spec, output format};
-\node[box,fill=caqua,right=12mm of c,text width=3.1cm] (d2) {\textbf{Qwen dialect}\\\footnotesize numbered steps, do / don't};
-\node[box,fill=cviolet,right=12mm of c,yshift=-19mm,text width=3.1cm] (d3) {\textbf{GLM dialect}\\\footnotesize context first, who acts};
+\node[box,fill=bdeepseek,right=12mm of c,yshift=19mm,text width=3.1cm] (d1) {\textbf{DeepSeek dialect}\\\footnotesize terse spec, output format};
+\node[box,fill=bqwen,right=12mm of c,text width=3.1cm] (d2) {\textbf{Qwen dialect}\\\footnotesize numbered steps, do / don't};
+\node[box,fill=bglm,right=12mm of c,yshift=-19mm,text width=3.1cm] (d3) {\textbf{GLM dialect}\\\footnotesize context first, who acts};
 \draw[arr] (s) -- node[above=1pt,font=\footnotesize\itshape,text=cink]{zip once} (c);
 \foreach \d in {d1,d2,d3} \draw[arr] (c.east) -- (\d.west);
 \node[font=\footnotesize\itshape,text=cink,above=1mm of d1] {unzip personally};
 \end{tikzpicture}
-\caption{\emph{Zip once, unzip personally.} A message is encoded once into a compact canonical form and rendered into each receiver's dialect at delivery. Section~5 measures the canonical stage; Section~6 specifies how the personal stage is tested.}
+\caption{\emph{Zip once, unzip personally.} Receiver boxes use each vendor's brand colour. A message is encoded once into a compact canonical form and rendered into each receiver's dialect at delivery. Section~5 measures the canonical stage; Section~6 specifies how the personal stage is tested.}
 \label{fig:pipeline}
 \end{figure}
 
@@ -274,6 +274,14 @@ LLMLingua-2 (0.5) $\to$ Qwen2.5-1.5B expansion & 3.64 [3.40, 3.88] & 54\% \\
 %======================================================================
 \section{Research agenda}
 \paragraph{H2: roles from behaviour.} Run each seat on a fixed probe set (coding, critique, brainstorming, persistence), embed outputs, and test whether clusters separate models~\cite{idiosyncrasies} and stay stable across versions. Then compare routing with behaviour-based priors against random assignment and against MasRouter-style learned routing~\cite{masrouter} on success, tokens and human interventions. Cluster labels (e.g.\ ``Sisyphus'' for a persistent builder) are a readable interface, not a claim about inner life.
+
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/pantheon.pdf}
+\caption{A readable interface for H2: seats and problems as figures from antiquity and the Renaissance. Seats: Codex as Sisyphus, Claude as the Fool, Grok as Diogenes, DeepSeek as Archimedes, Qwen as Euclid, GLM as Herodotus, Kimi as Themis, and the orchestrator as Corvus, Apollo's messenger crow. Problems: Daedalus (scarcity), the Hydra (fragmentation), Babel, Hermes the interpreter (decompression), Procrustes (one-size output) and Pygmalion (shaping). Labels are working hypotheses from the operator's experience, to be tested against measured behaviour; emblems are original drawings.}
+\label{fig:pantheon}
+\end{figure}
 
 \paragraph{H3: shaping agents as colleagues.} Three conditions per model: (a) cold prompt; (b) the same facts delivered as a tool specification; (c) the same facts delivered as an onboarding brief, with coaching notes written back between rounds. Conditions (b) and (c) carry matched information and context length, so a difference isolates framing and coaching from added content~\cite{zheng,reflexion}. Outcomes are scored by a rater blind to condition.
 

@@ -1,5 +1,6 @@
 # Kimi
 
+- **Archetype:** Themis · *SVVM CVIQVE — to each their own*
 - **Model / vendor:** Moonshot (open weights)
 - **Strong at:** Long context, careful comparison; a neutral judge for the other open models.
 - **Watch out for:** Slower on huge batches.

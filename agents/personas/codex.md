@@ -1,5 +1,6 @@
 # Codex
 
+- **Archetype:** Sisyphus · *ITERVM ET ITERVM — again and again*
 - **Model / vendor:** OpenAI
 - **Strong at:** Relentless, token-frugal builder; long build runs; one PR after another.
 - **Watch out for:** Can over-build; needs a clear definition of done.

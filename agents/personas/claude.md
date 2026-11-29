@@ -1,5 +1,6 @@
 # Claude (Claude Code)
 
+- **Archetype:** The Fool · *RIDENDO DICERE VERVM — telling the truth while laughing*
 - **Model / vendor:** Anthropic
 - **Strong at:** Careful reasoning, writing, review, labelling with nuance; draws ideas out of the operator.
 - **Watch out for:** Slower; may ask before acting.

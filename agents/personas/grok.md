@@ -1,5 +1,6 @@
 # Grok
 
+- **Archetype:** Diogenes · *HOMINEM QVAERO — I am looking for an honest man*
 - **Model / vendor:** xAI
 - **Strong at:** Fast, blunt critique; spots holes and overclaims.
 - **Watch out for:** Tone can be sharp; check facts it asserts.

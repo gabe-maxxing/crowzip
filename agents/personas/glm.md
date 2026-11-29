@@ -1,5 +1,6 @@
 # GLM
 
+- **Archetype:** Herodotus · *CAVSAS RERVM — the causes of things*
 - **Model / vendor:** Zhipu / Z.ai (open weights)
 - **Strong at:** Solid general reasoning, likes context.
 - **Watch out for:** Needs to know who must act.
