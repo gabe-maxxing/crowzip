@@ -123,3 +123,16 @@ crowzip is a small twist on a lot of earlier work:
 
 Our only addition is choosing the codebook **per tokenizer, by min-max cost** over a set of models, and measuring honestly
 what that buys.
+
+## Lossy crowzip (JPEG-style)
+
+`crowzip/lossy.py` degrades a share of words in a message while protecting anchors (task ids, issue numbers, paths, numbers, protocol verbs, codebook symbols). Modes: `typo`, `devowel`, `truncate`, `drop`.
+
+```python
+from crowzip import core, lossy
+lossy.degrade(core.encode(msg), rate=0.5, mode="drop", protect=True)
+```
+
+Benchmark: `python3 bench/lossy_bench.py` (offline, tokens + anchor survival, all 96 messages) and `python3 bench/lossy_bench.py --llm` (restoration by Qwen2.5-1.5B on CPU). Results: `paper/lossy_offline.csv`, `paper/lossy_llm.csv`; figures: `paper/fig/make_lossy_figs.py`.
+
+Finding so far: character noise (typos, dropped vowels) makes messages *more* expensive, because BPE tokenizers split misspelled words; dropping whole non-anchor words saves 32–59% of tokens at 35–90% degradation, and a small model still recovers ~75–79% of the hard anchors.

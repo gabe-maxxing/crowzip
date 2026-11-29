@@ -40,7 +40,7 @@ ORCID \href{https://orcid.org/0009-0001-1086-5062}{0009-0001-1086-5062} \quad \h
 \maketitle
 
 \begin{abstract}
-Teams of LLM agents from different vendors exchange many short task messages, yet each receiving model reads them differently. Existing work compresses inter-agent messages uniformly or replaces text with learned formats, and treats every receiver the same. We propose \textbf{crowzip}, which encodes a task message once into a compact canonical form (\emph{crow code}) and renders it into a dialect chosen for each receiving model: \emph{zip once, unzip personally}. This working paper reports the first, uniform stage on 96 real messages from a heterogeneous agent team running on commodity infrastructure. Measured across six tokenizers, three of them held out from codebook selection, crow code reduces total tokens by 12.3\% (95\% bootstrap CI 8.7--15.6\%) relative to the original English. A one-time legend of about 200 tokens is amortised after roughly 60 messages. When the compact form is expanded by a small open model (Qwen2.5-1.5B), a judge rates meaning preservation at 4.20/5, versus 3.64/5 for LLMLingua-2; this comparison is confounded by compression rate, since LLMLingua-2 removes about four times more tokens. The receiver-adaptive stage is not yet evaluated. We specify a pre-registered protocol that tests it against generic and deliberately mismatched dialects on downstream task success, and set out a research agenda on behaviour-based role assignment and on addressing agents as colleagues. Code, data and raw results are open.
+Teams of LLM agents from different vendors exchange many short task messages, yet each receiving model reads them differently. Existing work compresses inter-agent messages uniformly or replaces text with learned formats, and treats every receiver the same. We propose \textbf{crowzip}, which encodes a task message once into a compact canonical form (\emph{crow code}) and renders it into a dialect chosen for each receiving model: \emph{zip once, unzip personally}. This working paper reports the first, uniform stage on 96 real messages from a heterogeneous agent team running on commodity infrastructure. Measured across six tokenizers, three of them held out from codebook selection, crow code reduces total tokens by 12.3\% (95\% bootstrap CI 8.7--15.6\%) relative to the original English. A one-time legend of about 200 tokens is amortised after roughly 60 messages. When the compact form is expanded by a small open model (Qwen2.5-1.5B), a judge rates meaning preservation at 4.20/5, versus 3.64/5 for LLMLingua-2; this comparison is confounded by compression rate, since LLMLingua-2 removes about four times more tokens. A lossy mode that drops non-anchor words cuts 32--59\% of tokens while a small model still recovers 75--79\% of task ids, paths and numbers; character-level noise, by contrast, raises token cost. The receiver-adaptive stage is not yet evaluated. We specify a pre-registered protocol that tests it against generic and deliberately mismatched dialects on downstream task success, and set out a research agenda on behaviour-based role assignment and on addressing agents as colleagues. Code, data and raw results are open.
 \end{abstract}
 
 \noindent\small\textit{Status.} v0.2. Sections~6 and~7 describe planned work and make no empirical claims. Versioned on Zenodo; data at \url{https://github.com/gabe-maxxing/crowzip}.\normalsize
@@ -100,6 +100,7 @@ Teams of LLM agents from different vendors exchange many short task messages, ye
 \begin{enumerate}
   \item \textbf{Crow code and crowzip}: a canonical compact message language with a tokenizer-aware codebook, and a receiver-adaptive decoding design.
   \item \textbf{A first measurement} of the uniform stage on real team messages: token cost across six tokenizers with held-out tokenizers and bootstrap intervals, and meaning preservation under a controlled judge (Section~5).
+  \item \textbf{A lossy-compression benchmark}: error rates from 0 to 90\% across four degradation modes, with and without anchor protection, scored on tokens and on restoration by a small model (Section~5, E3).
   \item \textbf{A pre-registered protocol} for testing receiver adaptation (H1) on task success, with a mismatched-dialect control (Section~6).
 \end{enumerate}
 
@@ -152,7 +153,7 @@ the symbol whose worst-case token count over the target tokenizers $\mathcal{T}$
 \paragraph{Receiver-adaptive decoding.} Each receiver $r$ has a dialect $d_r$: rules for verbosity, structure, ordering of constraints and tone, stored as versioned text. Delivery renders the canonical message $m$ as $\mathrm{render}(m, d_r)$, either deterministically from templates or with a small decoder model. In v0.2 only uniform decoding is evaluated.
 
 %======================================================================
-\section{Experiments: the uniform stage}
+\section{Experiments: the uniform and lossy stages}
 
 \paragraph{Data.} $n=96$ real messages: 26 bus messages (ntfy, steering lines, inbox) and 70 agent commit subjects. Mean length 27.4 tokens. Raw data and scripts: \url{https://github.com/gabe-maxxing/crowzip/tree/main/paper}.
 
@@ -209,6 +210,37 @@ LLMLingua-2 (0.5) $\to$ Qwen2.5-1.5B expansion & 3.64 [3.40, 3.88] & 54\% \\
 \end{figure}
 
 \noindent Per message, crow code scores higher on 23, lower on 6 and equal on 21 (two-sided sign test on non-ties, $p = 0.002$). \textbf{This does not show that crow code is a better compressor}: LLMLingua-2 at rate 0.5 removes about four times more tokens, and a fair comparison needs matched rates (Section~6).
+
+%======================================================================
+
+\paragraph{E3: lossy crow code.} Agents read through misspellings, so a message need not survive bit-exact; it only has to stay actionable. We add JPEG-style quality levels (\texttt{crowzip/lossy.py}) that degrade a share $r$ of words while optionally \emph{protecting anchors}: task ids, issue numbers, paths, numbers, protocol verbs and codebook symbols, the ``low frequencies'' of a task message. Modes: random typos, vowel dropping, word truncation, and dropping whole words. We sweep $r$ from 0 to 90\%.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{fig/lossy_tokens.pdf}
+\caption{Token cost of lossy crow code on all 96 messages. Character-level noise (typos, dropped vowels, truncation) makes messages \emph{more} expensive, because BPE tokenizers split misspelled words into more tokens; only dropping whole words saves tokens. Shaded: the 35--90\% range under study.}
+\label{fig:lossytokens}
+\end{figure}
+
+\noindent\textbf{Character noise does not compress.} Across all 96 messages (Figure~\ref{fig:lossytokens}), protected typos at 35\% already cancel crow code's saving ($+0.4\%$ vs.\ English) and reach $+19.4\%$ at 90\%; dropping vowels ($+16.2\%$) and truncation ($+7.7\%$) behave the same way. Dropping whole non-anchor words is the only lossy mode that compresses: $-31.6\%$ at 35\% and $-59.4\%$ at 90\%, with every anchor intact by construction.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/lossy_restore.pdf}
+\caption{Restoration by a small model (Qwen2.5-1.5B, CPU) from degraded crow code to English, 13 bus messages per point. Left: wording recovered (chrF). Right: share of hard anchors (task ids, issue numbers, paths, numbers) present in the restoration.}
+\label{fig:lossyrestore}
+\end{figure}
+
+\noindent\textbf{Restoration.} A 1.5B model restored degraded crow code to plain English on 13 real bus messages per condition, scored against the original with chrF and hard-anchor recovery (Figure~\ref{fig:lossyrestore}). Clean crow code restores at chrF 70.8 with 73\% of hard anchors. With anchors protected, even 90\% typos keep chrF at 53.4 and 68\% of anchors; unprotected, anchor recovery collapses to 26\%. Dropping words keeps anchor recovery at 75--79\% at every rate, while chrF falls to 24.4 at 90\% because the dropped words are gone. Figure~\ref{fig:lossyfrontier} shows the trade-off: typos buy no tokens, word dropping buys many at a cost in wording.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{fig/lossy_frontier.pdf}
+\caption{Tokens saved against wording recovered. Points run from 0\% to 90\% degradation.}
+\label{fig:lossyfrontier}
+\end{figure}
+
+\noindent\textbf{What this does and does not show.} Protecting anchors is what keeps a noisy message usable; typos are tolerated but cost tokens; word dropping is the only lossy path to large savings. chrF measures wording, not whether the receiver takes the right action, so the operating point of lossy crowzip (how many words can go before actions change) is left to the action-level test of Section~6. Small $n$ (13 messages per point), one small decoder, no seeds sweep.
 
 %======================================================================
 \section{Pre-registered protocol for receiver adaptation (H1)}
