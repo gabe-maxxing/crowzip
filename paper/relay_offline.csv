@@ -1,0 +1,5 @@
+condition,n,tokens_total,tokens_mean,intact_on_wire,wire_task,wire_action,wire_path,wire_number,wire_owner,wire_deadline,wire_condition,token_change_vs_english
+english,500,20563,41.13,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.0
+crow,500,18933,37.87,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,-0.0793
+lossy35,500,14798,29.6,0.162,1.0,1.0,1.0,1.0,0.538,0.536,0.464,-0.2804
+lossy65,500,10948,21.9,0.0,1.0,1.0,1.0,1.0,0.15,0.0,0.268,-0.4676
