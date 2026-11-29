@@ -1,0 +1,4 @@
+crowzip codebook (symbol=meaning):
+知=know 想=idea 议=proposal 码=code task 问=question 疑=risk 文=docs
+DP=DUMP ST=STEER CUBE=corvus.gent/thecube 律=the lab door 运=the casino door 演=the light show door 真=the research notes door 钱=/cube/kas CC=Claude Code CX=Codex G=Gabe GM=gabe-maxxing/gabe-maxxing LW=Corvus-gent/loading-website SA=gabe-maxxing/stayawake CN=gabe-maxxing/corvus-noctis CZ=gabe-maxxing/crowzip CAI=claude.ai CG=corvus.gent PR=pull request ✓=tests pass cron=scheduled task brain=shared brain council=free council env=environment variable
+filler words dropped; Tn=task n.

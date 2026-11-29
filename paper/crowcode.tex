@@ -1,0 +1,216 @@
+% Zip Once, Unzip Personally — working paper v0.2
+% Compile with pdfLaTeX (Overleaf default works)
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue!60!black,citecolor=blue!50!black]{hyperref}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\hypersetup{
+  pdftitle={Zip Once, Unzip Personally: Receiver-Adaptive Compression for Messages in Heterogeneous LLM Agent Teams},
+  pdfauthor={Francisco Gabriel Van Langenhove},
+  pdfkeywords={multi-agent systems, large language models, agent communication, prompt compression, token efficiency}
+}
+
+\title{\textbf{Zip Once, Unzip Personally:\\Receiver-Adaptive Compression for Messages\\in Heterogeneous LLM Agent Teams}}
+\author{Francisco Gabriel Van Langenhove\\
+Corvus, Ghent, Belgium\\
+ORCID \href{https://orcid.org/0009-0001-1086-5062}{0009-0001-1086-5062} \quad \href{mailto:hello@corvus.gent}{hello@corvus.gent}}
+\date{Working paper v0.2 --- 29 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Teams of LLM agents from different vendors exchange many short task messages, yet each receiving model reads them differently. Existing work compresses inter-agent messages uniformly or replaces text with learned formats, and treats every receiver the same. We propose \textbf{crowzip}, which encodes a task message once into a compact canonical form (\emph{crow code}) and renders it into a dialect chosen for each receiving model: \emph{zip once, unzip personally}. This working paper reports the first, uniform stage on 96 real messages from a heterogeneous agent team running on commodity infrastructure. Measured across six tokenizers, three of them held out from codebook selection, crow code reduces total tokens by 12.3\% (95\% bootstrap CI 8.7--15.6\%) relative to the original English. A one-time legend of about 200 tokens is amortised after roughly 60 messages. When the compact form is expanded by a small open model (Qwen2.5-1.5B), a judge rates meaning preservation at 4.20/5, versus 3.64/5 for LLMLingua-2; this comparison is confounded by compression rate, since LLMLingua-2 removes about four times more tokens. The receiver-adaptive stage is not yet evaluated. We specify a pre-registered protocol that tests it against generic and deliberately mismatched dialects on downstream task success, and set out a research agenda on behaviour-based role assignment and on addressing agents as colleagues. Code, data and raw results are open.
+\end{abstract}
+
+\noindent\small\textit{Status.} v0.2. Sections~6 and~7 describe planned work and make no empirical claims. Versioned on Zenodo; data at \url{https://github.com/gabe-maxxing/crowzip}.\normalsize
+
+%======================================================================
+\section{Introduction}
+
+\paragraph{Problem.} Practitioners increasingly run teams that mix closed models (e.g.\ Codex, Claude, Grok) with open-weight models (e.g.\ DeepSeek, Qwen, Kimi, GLM). Such teams are heterogeneous in two ways that matter for communication. First, every message is paid for in each receiver's tokenizer. Second, models differ in how they respond to the same instruction: one does best with a terse specification, another with context and rationale~\cite{xmas,idiosyncrasies}. Prior work on efficient inter-agent communication compresses or restructures messages \emph{uniformly}~\cite{autoform,optima,agentprune} or negotiates a shared protocol~\cite{agora}; prompt compression targets a single model~\cite{llmlingua,llmlingua2,gist}; cross-model prompt transfer adapts a prompt to a new model but outside a multi-agent message bus~\cite{promptbridge}.
+
+\paragraph{Idea.} We separate \emph{what} a message says from \emph{how} each receiver should hear it. A sender writes one canonical message in a compact language, crow code. At delivery, crowzip expands it into the receiver's dialect: a versioned set of rules for how much context, structure and rationale that model handles best. The canonical form is shared and cheap; the rendering is personal.
+
+\paragraph{Framing.} We borrow a stance from the philosophy of mind: it is often predictive to treat a system \emph{as if} it had beliefs and preferences, without claiming that it does~\cite{dennett}. People already respond to computers as social actors~\cite{reeves,nassmoon}, and LLM behaviour is usefully described as role play~\cite{shanahan2023}. We adopt this stance instrumentally and turn it into testable hypotheses, noting that persona prompts alone do not reliably improve performance~\cite{zheng}.
+
+\paragraph{Hypotheses.}
+\begin{itemize}
+  \item[\textbf{H1}] \emph{Receiver adaptation.} For the same canonical message, rendering into the receiver's own dialect yields higher downstream task success per token than a generic rendering, and a deliberately mismatched dialect yields lower success than either (protocol in Section~6).
+  \item[\textbf{H2}] \emph{Behaviour-based roles.} Assigning roles from measured model behaviour beats random or single-model assignment (Section~7).
+  \item[\textbf{H3}] \emph{Shaping.} Prepping, briefing and coaching an agent, at matched information content, improves outcomes over cold prompting (Section~7).
+  \item[\textbf{H4}] \emph{Self-selection.} Seats that pick their own issues from persona files deliver more merged work per operator minute than seats that are assigned work (Section~7).
+\end{itemize}
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item \textbf{Crow code and crowzip}: a canonical compact message language with a tokenizer-aware codebook, and a receiver-adaptive decoding design.
+  \item \textbf{A first measurement} of the uniform stage on real team messages: token cost across six tokenizers with held-out tokenizers and bootstrap intervals, and meaning preservation under a controlled judge (Section~5).
+  \item \textbf{A pre-registered protocol} for testing receiver adaptation (H1) on task success, with a mismatched-dialect control (Section~6).
+\end{enumerate}
+
+%======================================================================
+\section{Related work}
+
+\paragraph{Heterogeneous multi-agent systems.} CAMEL~\cite{camel}, AutoGen~\cite{autogen} and MetaGPT~\cite{metagpt} coordinate role-played agents, usually from one family. Mixture-of-Agents~\cite{moa} aggregates heterogeneous models at answer level, and X-MAS~\cite{xmas} studies teams built from heterogeneous LLMs. GPTSwarm~\cite{gptswarm} represents agent systems as optimisable graphs.
+
+\paragraph{Efficient inter-agent communication.} AutoForm~\cite{autoform} shows that non-natural-language formats can cut tokens between agents; Optima~\cite{optima} trains agents toward efficient and effective communication; AgentPrune~\cite{agentprune} removes redundant messages from the communication graph. CIPHER~\cite{cipher} and LatentMAS~\cite{latentmas} replace text with embeddings or latent states, which requires white-box access that closed seats do not offer. Agora~\cite{agora} lets LLM networks negotiate protocols. A recent survey covers agent protocols such as MCP and A2A~\cite{protocolsurvey,mcp,a2a}. Emergent communication~\cite{lazaridou} studies languages agents invent; crow code is engineered. All of these treat every receiver alike; crowzip adapts the rendering per receiver.
+
+\paragraph{Prompt compression and transfer.} LLMLingua~\cite{llmlingua}, LLMLingua-2~\cite{llmlingua2} and gist tokens~\cite{gist} compress prompts for one model. PromptBridge~\cite{promptbridge} transfers prompts across models. Crowzip combines the two ideas inside a multi-agent bus: compress once, transfer per receiver.
+
+\paragraph{Routing and model behaviour.} RouteLLM~\cite{routellm} routes queries for cost; MasRouter~\cite{masrouter} learns to route LLMs to roles in multi-agent systems. Models can be told apart from their outputs alone~\cite{idiosyncrasies}, and traits correspond to directions in activation space~\cite{personavectors}. Generative agents~\cite{genagents} give agents personas by prompt. H2 builds on this line using only black-box behaviour.
+
+\paragraph{Feedback and framing.} Reflexion~\cite{reflexion} stores verbal self-feedback; EmotionPrompt~\cite{emotionprompt} reports gains from emotional framing; persona system prompts do not reliably help~\cite{zheng}. H3 is designed to separate framing from added information.
+
+%======================================================================
+\section{Setting: a low-resource agent team}
+The messages studied come from a working team operated by one person on commodity infrastructure. Seats: Codex (builder), Claude (reviewer and creative partner), Grok (reviewer) and open-weight models on free or low-cost endpoints. A self-hosted ntfy server carries short messages between seats and to the operator's phone; GitHub repositories hold durable state (tasks, reports, code), and messages point to it instead of carrying long content. Any seat may message any other. This setting motivates the problem: many short messages, many receivers, many tokenizers, almost no budget.
+
+\paragraph{The repository as orchestrator.} Work is not assigned seat by seat. The operator (or an orchestrator seat) creates a repository and seeds it with: a low-level architecture as a folder skeleton, sometimes dropped in as one archive per folder; an \texttt{AGENTS.md} that defines the loop; one persona file per seat stating its strengths, weak spots and preferred briefing; and issues labelled by the kind of seat they suit (builder, reviewer, labeller, judge, bulk). Each seat reads its persona, picks an issue, and claims it with a reason (``I'll take this because I am good at\ldots''), works on its own branch, and opens a pull request that a seat from another model family reviews. GitHub thus serves as task board, message bus and durable memory at once. In practice this lets one person start a new project, including the H1 pilot in Section~6, in minutes rather than days. Whether self-selection by persona beats assignment is hypothesis H4 (Section~7).
+
+%======================================================================
+\section{Method: crow code and crowzip}
+
+\paragraph{Canonical form.} A crow-code message has a fixed field order (status, task id, actor, body, next step, risk), drops filler, and replaces frequent concepts with symbols from a codebook. The goal is that every token carries task information and that any model can read it from a short legend, without fine-tuning.
+
+\paragraph{Tokenizer-aware codebook.} For each concept $c$ with candidate symbols $S(c)$, including its canonical English form, we choose
+\begin{equation}
+s^*(c) = \arg\min_{s \in S(c)} \; \max_{T \in \mathcal{T}} \; |T(\text{\textvisiblespace}s)|,
+\end{equation}
+the symbol whose worst-case token count over the target tokenizers $\mathcal{T}$ is lowest, with ties going to the English form. $\mathcal{T}$ = \{o200k, cl100k, Qwen2.5\}; DeepSeek-V3, Llama-3.2 and Gemma-2 are held out. The concept inventory was compiled by the author from the team's message vocabulary, so it is not independent of the corpus (Section~8).
+
+\paragraph{Receiver-adaptive decoding.} Each receiver $r$ has a dialect $d_r$: rules for verbosity, structure, ordering of constraints and tone, stored as versioned text. Delivery renders the canonical message $m$ as $\mathrm{render}(m, d_r)$, either deterministically from templates or with a small decoder model. In v0.2 only uniform decoding is evaluated.
+
+%======================================================================
+\section{Experiments: the uniform stage}
+
+\paragraph{Data.} $n=96$ real messages: 26 bus messages (ntfy, steering lines, inbox) and 70 agent commit subjects. Mean length 27.4 tokens. Raw data and scripts: \url{https://github.com/gabe-maxxing/crowzip/tree/main/paper}.
+
+\paragraph{E1: token cost.} For every message we take the \emph{worst case} over the three target tokenizers (the most a receiver could pay), then aggregate in two ways: ratio of sums (total tokens, the cost that matters on a bus) and mean of per-message ratios (sensitive to short messages). Intervals are 95\% bootstrap over messages (5{,}000 resamples, seed 1729).
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Method & Mean tokens & Ratio of sums & Mean of ratios \\
+\midrule
+English (original) & 27.4 & --- & --- \\
+JSON envelope & 43.2 & $+57.9\%$ & $+113.5\%$ \\
+Filler drop only & 26.3 & $-3.7\%$ & $-5.2\%$ \\
+Codebook only & 25.2 & $-7.9\%$ & $-4.2\%$ \\
+\textbf{crow code (full)} & \textbf{24.0} & $\mathbf{-12.3\%}$ [$-15.6$, $-8.7$] & $-9.8\%$ [$-11.7$, $-8.1$] \\
+LLMLingua-2 (rate 0.5) & 14.6 & $-46.7\%$ & $-49.8\%$ \\
+LLMLingua-2 (rate 0.33) & 9.8 & $-64.2\%$ & $-65.9\%$ \\
+gzip + base64 & 95.4 & $+248.7\%$ & $+381.9\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Token cost, worst case over the three target tokenizers. Savings hold on the held-out tokenizers (crow code 22.7--23.8 vs.\ English 26.1--27.3 mean tokens). Split by message id, the even half saves 14.2\% and the odd half 9.5\% (ratio of sums).}
+\end{table}
+
+\noindent Byte-level compression (gzip, zlib) is counterproductive once text must be tokenized. Crow code's gains come mostly from the codebook and filler removal; the fixed schema alone saves almost nothing. The legend a receiver needs once costs 187--207 tokens depending on tokenizer and is amortised after 55--63 messages, so crow code saves tokens only when the legend is cached or the conversation is long.
+
+\paragraph{E2: meaning preservation.} The first 50 messages are compressed and then expanded by Qwen2.5-1.5B (given the legend for crow code, nothing for LLMLingua-2). Phi-3.5-mini rates meaning kept on a 1--5 scale. Its controls separate cleanly: identical pairs score 4.92, random pairs 1.22. A second judge, Llama-3.2-3B, fails the random-pair control (3.00) and is reported in the repository only.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Condition (Phi-3.5-mini judge) & Mean [95\% CI] & Share $\geq 4$ \\
+\midrule
+crow code, deterministic decode & 4.50 [4.28, 4.70] & 84\% \\
+crow code $\to$ Qwen2.5-1.5B expansion & 4.20 [3.98, 4.41] & 80\% \\
+LLMLingua-2 (0.5) $\to$ Qwen2.5-1.5B expansion & 3.64 [3.40, 3.88] & 54\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent Per message, crow code scores higher on 23, lower on 6 and equal on 21 (two-sided sign test on non-ties, $p = 0.002$). \textbf{This does not show that crow code is a better compressor}: LLMLingua-2 at rate 0.5 removes about four times more tokens, and a fair comparison needs matched rates (Section~6).
+
+%======================================================================
+\section{Pre-registered protocol for receiver adaptation (H1)}
+\paragraph{Design.} 200+ held-out messages, each paired with a concrete receiver action (e.g.\ which file to change, which test to run, whether to block). Receivers: at least three models from different vendors. Conditions per message and receiver:
+\begin{enumerate}
+  \item original English;
+  \item canonical crow code with the legend;
+  \item generic rendering (one dialect for all);
+  \item \textbf{own dialect};
+  \item \textbf{mismatched dialect} (another receiver's);
+  \item LLMLingua-2 and an LLM ``rewrite tersely'' baseline at matched token rate;
+  \item an AutoForm-style format~\cite{autoform}.
+\end{enumerate}
+\paragraph{Metrics.} Primary: action correctness judged against the gold action, blind to condition. Secondary: total tokens including the rendering step and the legend; meaning preservation by two judges from families different from all receivers; 50 items human-rated with Cohen's $\kappa$.
+\paragraph{Prediction.} H1 holds if own-dialect success per token exceeds generic, and generic exceeds mismatched, for at least two of three receivers. Dialects are fixed before the test messages are seen.
+
+%======================================================================
+\section{Research agenda}
+\paragraph{H2: roles from behaviour.} Run each seat on a fixed probe set (coding, critique, brainstorming, persistence), embed outputs, and test whether clusters separate models~\cite{idiosyncrasies} and stay stable across versions. Then compare routing with behaviour-based priors against random assignment and against MasRouter-style learned routing~\cite{masrouter} on success, tokens and human interventions. Cluster labels (e.g.\ ``Sisyphus'' for a persistent builder) are a readable interface, not a claim about inner life.
+
+\paragraph{H3: shaping agents as colleagues.} Three conditions per model: (a) cold prompt; (b) the same facts delivered as a tool specification; (c) the same facts delivered as an onboarding brief, with coaching notes written back between rounds. Conditions (b) and (c) carry matched information and context length, so a difference isolates framing and coaching from added content~\cite{zheng,reflexion}. Outcomes are scored by a rater blind to condition.
+
+\paragraph{H4: self-selection by persona.} Seed identical repositories (same architecture, same issues) and compare (a) issues assigned by the operator, (b) issues assigned at random, and (c) issues self-selected by seats from their persona files. Outcomes: pull requests merged per hour, review rejections, and operator minutes. A seat's stated reason for its claim is logged, so it can be checked against what it then does well.
+
+\paragraph{Fragmentation.} An operator with many chats and subscriptions can be served by one conversation over a tree of subchats in which parent nodes summarise and route for their children~\cite{gptswarm}. The design questions are branching factor, depth and which summaries each parent keeps; the routing rule and its cost bound are open.
+
+%======================================================================
+\section{Limitations}
+\begin{itemize}
+  \item \textbf{Small, in-domain corpus.} 96 short messages from one team; the concept inventory was drawn from the same vocabulary. Held-out tokenizers do not replace held-out messages.
+  \item \textbf{Weak models in E2.} A 1.5B decoder and a 3.8B judge; no human ratings yet; one judge failed its control.
+  \item \textbf{Confounded baseline.} The fidelity comparison with LLMLingua-2 is at unmatched rates.
+  \item \textbf{Short messages.} At about 27 tokens, absolute savings per message are small; the case for crowzip rests on volume, on longer handoffs, and above all on H1.
+  \item \textbf{Single operator and version drift.} One person's workflow; closed models change silently, so every result carries model versions and dates.
+\end{itemize}
+
+%======================================================================
+\section{Conclusion}
+A message between agents has to be paid for by every receiver and understood by each in its own way. Crow code shows that a shared compact form already cuts about an eighth of the tokens on real team traffic while keeping meaning under a small-model expansion. The question that matters is whether one canonical message, rendered personally for each receiver, does better than speaking to every model the same way. This paper makes that question precise and testable, and releases everything needed to answer it.
+
+\paragraph{Code and data.} \url{https://github.com/gabe-maxxing/crowzip}, \url{https://github.com/gabe-maxxing/corvus-brain}. Text licensed CC BY 4.0.
+
+\begin{thebibliography}{99}\small
+\bibitem{autoform} W.~Chen et al. Beyond natural language: LLMs leveraging alternative formats for enhanced reasoning and communication. 2024. \href{https://arxiv.org/abs/2402.18439}{arXiv:2402.18439}.
+\bibitem{optima} W.~Chen et al. Optima: Optimizing effectiveness and efficiency for LLM-based multi-agent system. 2024. \href{https://arxiv.org/abs/2410.08115}{arXiv:2410.08115}.
+\bibitem{agentprune} G.~Zhang et al. Cut the crap: An economical communication pipeline for LLM-based multi-agent systems. ICLR 2025. \href{https://arxiv.org/abs/2410.02506}{arXiv:2410.02506}.
+\bibitem{agora} S.~Marro et al. A scalable communication protocol for networks of large language models. 2024. \href{https://arxiv.org/abs/2410.11905}{arXiv:2410.11905}.
+\bibitem{cipher} C.~Pham et al. Let models speak ciphers: Multiagent debate through embeddings. ICLR 2024. \href{https://arxiv.org/abs/2310.06272}{arXiv:2310.06272}.
+\bibitem{latentmas} J.~Zou et al. Latent collaboration in multi-agent systems. 2025. \href{https://arxiv.org/abs/2511.20639}{arXiv:2511.20639}.
+\bibitem{promptbridge} Y.~Wang et al. PromptBridge: Cross-model prompt transfer for large language models. 2025. \href{https://arxiv.org/abs/2512.01420}{arXiv:2512.01420}.
+\bibitem{xmas} R.~Ye et al. X-MAS: Towards building multi-agent systems with heterogeneous LLMs. 2025. \href{https://arxiv.org/abs/2505.16997}{arXiv:2505.16997}.
+\bibitem{masrouter} Y.~Yue et al. MasRouter: Learning to route LLMs for multi-agent systems. ACL 2025. \href{https://arxiv.org/abs/2502.11133}{arXiv:2502.11133}.
+\bibitem{idiosyncrasies} M.~Sun et al. Idiosyncrasies in large language models. ICML 2025. \href{https://arxiv.org/abs/2502.12150}{arXiv:2502.12150}.
+\bibitem{gptswarm} M.~Zhuge et al. Language agents as optimizable graphs. ICML 2024. \href{https://arxiv.org/abs/2402.16823}{arXiv:2402.16823}.
+\bibitem{protocolsurvey} Y.~Yang et al. A survey of AI agent protocols. 2025. \href{https://arxiv.org/abs/2504.16736}{arXiv:2504.16736}.
+\bibitem{camel} G.~Li et al. CAMEL: Communicative agents for ``mind'' exploration of large language model society. NeurIPS 2023. \href{https://arxiv.org/abs/2303.17760}{arXiv:2303.17760}.
+\bibitem{autogen} Q.~Wu et al. AutoGen: Enabling next-gen LLM applications via multi-agent conversation. 2023. \href{https://arxiv.org/abs/2308.08155}{arXiv:2308.08155}.
+\bibitem{metagpt} S.~Hong et al. MetaGPT: Meta programming for a multi-agent collaborative framework. ICLR 2024. \href{https://arxiv.org/abs/2308.00352}{arXiv:2308.00352}.
+\bibitem{moa} J.~Wang et al. Mixture-of-Agents enhances large language model capabilities. 2024. \href{https://arxiv.org/abs/2406.04692}{arXiv:2406.04692}.
+\bibitem{routellm} I.~Ong et al. RouteLLM: Learning to route LLMs with preference data. 2024. \href{https://arxiv.org/abs/2406.18665}{arXiv:2406.18665}.
+\bibitem{mcp} Anthropic. Model Context Protocol. 2024. \url{https://modelcontextprotocol.io}.
+\bibitem{a2a} Google. Agent2Agent (A2A) protocol. 2025. \url{https://a2a-protocol.org}.
+\bibitem{lazaridou} A.~Lazaridou and M.~Baroni. Emergent multi-agent communication in the deep learning era. 2020. \href{https://arxiv.org/abs/2006.02419}{arXiv:2006.02419}.
+\bibitem{llmlingua} H.~Jiang et al. LLMLingua: Compressing prompts for accelerated inference of large language models. EMNLP 2023. \href{https://arxiv.org/abs/2310.05736}{arXiv:2310.05736}.
+\bibitem{llmlingua2} Z.~Pan et al. LLMLingua-2: Data distillation for efficient and faithful task-agnostic prompt compression. Findings of ACL 2024. \href{https://arxiv.org/abs/2403.12968}{arXiv:2403.12968}.
+\bibitem{gist} J.~Mu et al. Learning to compress prompts with gist tokens. NeurIPS 2023. \href{https://arxiv.org/abs/2304.08467}{arXiv:2304.08467}.
+\bibitem{genagents} J.~S.~Park et al. Generative agents: Interactive simulacra of human behavior. UIST 2023. \href{https://arxiv.org/abs/2304.03442}{arXiv:2304.03442}.
+\bibitem{personavectors} R.~Chen et al. Persona vectors: Monitoring and controlling character traits in language models. 2025. \href{https://arxiv.org/abs/2507.21509}{arXiv:2507.21509}.
+\bibitem{reflexion} N.~Shinn et al. Reflexion: Language agents with verbal reinforcement learning. NeurIPS 2023. \href{https://arxiv.org/abs/2303.11366}{arXiv:2303.11366}.
+\bibitem{emotionprompt} C.~Li et al. Large language models understand and can be enhanced by emotional stimuli. 2023. \href{https://arxiv.org/abs/2307.11760}{arXiv:2307.11760}.
+\bibitem{zheng} M.~Zheng et al. When ``A helpful assistant'' is not really helpful: Personas in system prompts do not improve performances of large language models. 2024. \href{https://arxiv.org/abs/2311.10054}{arXiv:2311.10054}.
+\bibitem{dennett} D.~C.~Dennett. \emph{The Intentional Stance}. MIT Press, 1987.
+\bibitem{reeves} B.~Reeves and C.~Nass. \emph{The Media Equation}. Cambridge University Press, 1996.
+\bibitem{nassmoon} C.~Nass and Y.~Moon. Machines and mindlessness: Social responses to computers. \emph{Journal of Social Issues}, 56(1), 2000.
+\bibitem{shanahan2023} M.~Shanahan, K.~McDonell and L.~Reynolds. Role play with large language models. \emph{Nature}, 623, 2023.
+\end{thebibliography}
+
+\end{document}
