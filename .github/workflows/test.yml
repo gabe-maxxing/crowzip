@@ -1,6 +1,7 @@
-# used once crowzip lives in its own repo (gabe-maxxing/crowzip)
 name: test
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest

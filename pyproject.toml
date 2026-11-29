@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crowzip"
-version = "0.1.0"
+version = "1.0.0"
 description = "Tokenizer-aware compressor: human language -> crow code, codebook chosen by min-max token cost over tokenizers"
 readme = "README.md"
 license = {text = "MIT"}
