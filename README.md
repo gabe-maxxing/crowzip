@@ -123,3 +123,39 @@ crowzip is a small twist on a lot of earlier work:
 
 Our only addition is choosing the codebook **per tokenizer, by min-max cost** over a set of models, and measuring honestly
 what that buys.
+
+## The hybrid tech stack (Corvus Chimera)
+
+One beast, eleven minds: every language does the one thing it is best at, and the **connections are designed first**. Hot path in one process, slow work through files, crowzip on every wire.
+
+<p align="center"><img src="docs/chimera.svg" alt="Corvus Chimera architecture: hot core (Rust, Datalog, Prolog), nerves (Elixir/Erlang), lab (Haskell, Lean, q, Julia), WASM bridge" width="900"></p>
+
+| | Language | Persona | Job in the stack | Group |
+|---|---|---|---|---|
+| ![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white) | Rust | Hephaestus · the Smith | codec, token counting, GBNF grammars, bus server, WASM build | hot core |
+| ![Datalog](https://img.shields.io/badge/Datalog-F2B43C?style=for-the-badge&logoColor=black) | Datalog (`ascent`) | Themis · the Law | rules on every message: conflicts, stale claims, ownership | hot core |
+| ![Prolog](https://img.shields.io/badge/Prolog-E0565B?style=for-the-badge&logoColor=white) | Prolog (Scryer) | the Sphinx | seat assignment (CLP(FD)); offline reverse decoding | hot core + lab |
+| ![Elixir](https://img.shields.io/badge/Elixir-4B275F?style=for-the-badge&logo=elixir&logoColor=white) ![Erlang](https://img.shields.io/badge/Erlang-A90533?style=for-the-badge&logo=erlang&logoColor=white) | Elixir / Erlang | the Hydra | every agent a process in a supervision tree; 3 machines, 1 cluster | nerves |
+| ![Haskell](https://img.shields.io/badge/Haskell-5D4F85?style=for-the-badge&logo=haskell&logoColor=white) | Haskell | Euclid · the Lawgiver | formal spec + QuickCheck test vectors Rust must pass | lab |
+| ![Lean](https://img.shields.io/badge/Lean_4-3F51B5?style=for-the-badge&logoColor=white) | Lean 4 | Pythagoras · the Prover | machine-checked proof that `decode(encode(m)) = m` | lab |
+| ![kdb+](https://img.shields.io/badge/q_/_kdb+-101820?style=for-the-badge&logo=kx&logoColor=white) | q / kdb+ · k | Chronos · the Tick-Keeper | the bus as a tick stream: cost per seat, latency, anomalies | lab |
+| ![Julia](https://img.shields.io/badge/Julia-9558B2?style=for-the-badge&logo=julia&logoColor=white) | Julia | Urania · Muse of Measure | bootstrap CIs, statistics and figures for the paper | lab |
+| ![WebAssembly](https://img.shields.io/badge/WebAssembly-654FF0?style=for-the-badge&logo=webassembly&logoColor=white) | WebAssembly | Iris · the Rainbow Bridge | one compiled codec in Elixir, Python, browser and edge | bridge |
+| ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white) | Python | Ladon · the Old Serpent | LLM clients and llama.cpp only, shrinking over time | bridge |
+| ![crowzip](https://img.shields.io/badge/crowzip-EFE7D2?style=for-the-badge&logoColor=06121F) | crowzip | Corvus · the Raven | the common tongue on every wire, internal and external | everywhere |
+
+### Why the glue holds
+1. **Hot path in one process.** `ascent` compiles Datalog rules into Rust; Scryer Prolog is a Rust library. Per-message checks are function calls in shared memory.
+2. **One format at every seam.** Every boundary carries a crow message with one schema and a versioned codebook; nothing is translated, so nothing is lost in translation.
+3. **Failures stay where they happen.** Rustler turns Rust panics into Elixir errors, heavy work runs on dirty schedulers, supervisors restart crashed agents, WASM is sandboxed.
+4. **The slow world talks through files.** Haskell, Lean, Julia and q hand over test vectors, codebooks and reports, never live calls.
+
+| Seam | Mechanism | Expected cost |
+|---|---|---|
+| Rust ⇄ Datalog / Prolog | same binary (ascent macro · scryer crate) | ~ function call |
+| Elixir ⇄ Rust | Rustler NIF, dirty schedulers | microseconds |
+| anything ⇄ codec | one WASM build (wasmex, wasmtime, browser, edge) | near-native, sandboxed |
+| lab ⇄ core | JSON test vectors, codebook, CSV | zero at runtime |
+| machine ⇄ machine | distributed Erlang | one network hop |
+
+> **Status: design.** Today crowzip runs in Python. The engine above is the plan; every language has to earn its place in an ablation (swap it for plain Python, keep it only if its gain beats its glue tax). Logos belong to their projects and are shown only to name the technology.
