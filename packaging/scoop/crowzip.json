@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "description": "Zip for AI messages: tokenizer-aware compression and the .crow format",
+  "homepage": "https://github.com/gabe-maxxing/crowzip",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/gabe-maxxing/crowzip/releases/download/v0.2.0/crowzip-windows-x86_64.exe#/crowzip.exe",
+      "hash": "FILL_ME"
+    }
+  },
+  "bin": "crowzip.exe",
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {"url": "https://github.com/gabe-maxxing/crowzip/releases/download/v$version/crowzip-windows-x86_64.exe#/crowzip.exe"}
+    }
+  }
+}

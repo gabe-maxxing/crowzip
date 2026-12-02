@@ -19,7 +19,8 @@ Agents talk in crow code: fewer tokens, same meaning, on every model.</p>
   <a href="#use"><b>Use</b></a> ·
   <a href="#the-idea">How it works</a> ·
   <a href="#benchmark">Benchmark</a> ·
-  <a href="./paper/results.md">Paper</a>
+  <a href="./paper/results.md">Paper</a> ·
+  <a href="#lab-access">Lab access</a>
 </p>
 
 ---
@@ -40,7 +41,8 @@ uv tool install git+https://github.com/gabe-maxxing/crowzip
 | macOS / Linux | `brew install gabe-maxxing/tap/crowzip` |
 | Windows | `scoop install crowzip` |
 | Any OS with Python | `uv tool install crowzip` or `pipx install crowzip` |
-| No Python | `curl -fsSL https://corvus.gent/crowzip/install.sh \| sh` |
+| No Python, macOS / Linux | `curl -fsSL https://raw.githubusercontent.com/gabe-maxxing/crowzip/main/scripts/install.sh \| sh` |
+| No Python, Windows | `irm https://raw.githubusercontent.com/gabe-maxxing/crowzip/main/scripts/install.ps1 \| iex` |
 | Not a terminal person | the crowzip MCP for Claude / ChatGPT, or right-click → **Compress to .crow** |
 
 </details>
@@ -62,6 +64,15 @@ T7 done: Whitney runs on Ubuntu, pull request merged, tests pass. Next: Harrie r
 | `crowzip decode "<crow>"` | crow code → English |
 | `crowzip count "<text>"` | tokens in six tokenizers |
 | `crowzip codebook` | the legend a receiver needs once |
+| `crowzip pack <folder> -o x.crow` | pack files into a [`.crow`](./docs/FORMAT.md) archive (lossless; `--crow` = smaller, crow-coded text) |
+| `crowzip unpack x.crow -o dir` | unpack it, checked by CRC + sha256 |
+| `crowzip info x.crow` | see what is inside without unpacking |
+
+<a id="lab-access"></a>
+### Lab access
+
+The code, the `.crow` format and every benchmark are open. The tuned persona decoders live in a private lab.
+[**Request lab access**](https://github.com/gabe-maxxing/crowzip/issues/new?template=lab-access.yml) or write to [hello@corvus.gent](mailto:hello@corvus.gent).
 
 <sub>MIT · part of the Corvus shared brain · every number here is measured by a script in <code>bench/</code>.</sub>
 
