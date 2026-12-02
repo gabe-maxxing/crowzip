@@ -28,7 +28,7 @@ Agents talk in crow code: fewer tokens, same meaning, on every model.</p>
 ## 1 · Install
 
 ```bash
-# today (private beta, needs repo access)
+# today, any OS with Python
 uv tool install git+https://github.com/gabe-maxxing/crowzip
 ```
 
