@@ -1,0 +1,7 @@
+# .crow archive (crowzip) · https://github.com/gabe-maxxing/crowzip
+0	string	CROW	crowzip archive
+>4	ubyte	x	\b, version %d
+>5	ubyte	&1	\b, zlib
+>5	ubyte	&2	\b, persona
+!:mime	application/x-crow
+!:ext	crow
