@@ -1,9 +1,54 @@
-# crowzip
+<p align="center">
+  <img src="./docs/rook.png" width="180" alt="Rook, the crowzip mascot: a black crow carrying a sheet of paper">
+</p>
 
-**Tokenizer-aware compressor for agent-to-agent messages: human language → crow code.**
-MIT · part of the Corvus shared brain (task T14) · every number below is measured by a script in `bench/`.
+<h1 align="center">crowzip</h1>
 
+<p align="center"><b>Zip for AI messages.</b><br>
+Agents talk in crow code: fewer tokens, same meaning, on every model.</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/format-.crow-111111?style=flat-square" alt="format .crow">
+  <img src="https://img.shields.io/badge/tokens-−9.8%25%20worst--case-33ff66?style=flat-square&labelColor=111111" alt="−9.8% tokens worst case">
+  <img src="https://img.shields.io/badge/tested-96%20real%20agent%20messages-ffc266?style=flat-square&labelColor=111111" alt="tested on 96 real agent messages">
+  <img src="https://img.shields.io/badge/license-MIT-8eb499?style=flat-square&labelColor=111111" alt="MIT license">
+</p>
+
+<p align="center">
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#use"><b>Use</b></a> ·
+  <a href="#the-idea">How it works</a> ·
+  <a href="#benchmark">Benchmark</a> ·
+  <a href="./paper/results.md">Paper</a>
+</p>
+
+---
+
+<a id="install"></a>
+## 1 · Install
+
+```bash
+# today (private beta, needs repo access)
+uv tool install git+https://github.com/gabe-maxxing/crowzip
 ```
+
+<details>
+<summary><b>After launch: pick your OS</b></summary>
+
+| OS | Command |
+|---|---|
+| macOS / Linux | `brew install gabe-maxxing/tap/crowzip` |
+| Windows | `scoop install crowzip` |
+| Any OS with Python | `uv tool install crowzip` or `pipx install crowzip` |
+| No Python | `curl -fsSL https://corvus.gent/crowzip/install.sh \| sh` |
+| Not a terminal person | the crowzip MCP for Claude / ChatGPT, or right-click → **Compress to .crow** |
+
+</details>
+
+<a id="use"></a>
+## 2 · Use
+
+```console
 $ crowzip encode "Task 7 is done: Whitney now runs on Ubuntu, pull request merged, tests green. Next: Harrie repo. Risk: none."
 T7 done: Whitney runs on Ubuntu, PR merged, ✓. Next: Harrie repo. Risk: none.
 
@@ -11,6 +56,16 @@ $ crowzip decode "T7 done: Whitney runs on Ubuntu, PR merged, ✓. Next: Harrie 
 T7 done: Whitney runs on Ubuntu, pull request merged, tests pass. Next: Harrie repo. Risk: none.
 ```
 
+| Command | Does |
+|---|---|
+| `crowzip encode "<text>"` | English → crow code (or pipe on stdin) |
+| `crowzip decode "<crow>"` | crow code → English |
+| `crowzip count "<text>"` | tokens in six tokenizers |
+| `crowzip codebook` | the legend a receiver needs once |
+
+<sub>MIT · part of the Corvus shared brain · every number here is measured by a script in <code>bench/</code>.</sub>
+
+<a id="the-idea"></a>
 ## The idea
 
 Agents pay per token, and every model has a different tokenizer. A symbol that is one token for GPT-4o can be three for
@@ -29,10 +84,10 @@ Encoding = (a) **schema**: brain kind (CLAIM / DONE / BLOCKED / REVIEW / DUMP / 
 "now", "just" …; negations and numbers are never dropped). Decoding is a deterministic expansion back to terse English;
 a receiving model can then unzip it further in its own style.
 
-## Install / use
+## Developer install
 
 ```
-pip install -e .            # tiktoken, tokenizers, huggingface_hub
+pip install -e .            # from a clone · tiktoken, tokenizers, huggingface_hub
 crowzip encode "<text>"     # or pipe on stdin
 crowzip decode "<crowzip>"
 crowzip codebook            # the legend a receiver needs once
